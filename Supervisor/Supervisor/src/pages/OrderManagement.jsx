@@ -1,8 +1,5 @@
-// -------------------------------------------
-// TASK SUMMARY SCREEN – With Multi-Worker Team & Alert System
-// -------------------------------------------
-
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
+import axios from "axios";
 import {
   Box,
   Card,
@@ -35,48 +32,48 @@ import CategoryIcon from "@mui/icons-material/Category";
 // UPDATED TASKS WITH MULTI-WORKER SUPPORT
 // -------------------------------------------
 
-const initialTasks = [
-  {
-    id: "TASK-101",
-    title: "Daily Cleaning - Lobby",
-    assignedTo: [
-      { name: "Ravi Kumar", status: "Completed" },
-      { name: "Anita Sharma", status: "In Progress" },
-      { name: "Manoj Singh", status: "Pending" }
-    ],
-    colo: "COLO A",
-    hall: "Hall 1",
-    priority: "High",
-    status: "In Progress",
-    dueDate: "2025-12-05",
-    createdDate: "2025-12-01",
-    checklist: [
-      "Sweep the lobby",
-      "Mop the floor",
-      "Clean door handles",
-      "Dust furniture",
-    ],
-    gpsLocation: { lat: "17.4123", long: "78.4512" },
-  },
+// const initialTasks = [
+//   {
+//     id: "TASK-101",
+//     title: "Daily Cleaning - Lobby",
+//     assignedTo: [
+//       { name: "Ravi Kumar", status: "Completed" },
+//       { name: "Anita Sharma", status: "In Progress" },
+//       { name: "Manoj Singh", status: "Pending" }
+//     ],
+//     colo: "COLO A",
+//     hall: "Hall 1",
+//     priority: "High",
+//     status: "In Progress",
+//     dueDate: "2025-12-05",
+//     createdDate: "2025-12-01",
+//     checklist: [
+//       "Sweep the lobby",
+//       "Mop the floor",
+//       "Clean door handles",
+//       "Dust furniture",
+//     ],
+//     gpsLocation: { lat: "17.4123", long: "78.4512" },
+//   },
 
-  {
-    id: "TASK-102",
-    title: "Garbage Collection - Floor 2",
-    assignedTo: [
-      { name: "Anita Sharma", status: "Pending" },
-      { name: "Ravi Kumar", status: "Pending" },
-      { name: "Mahesh", status: "Pending" }
-    ],
-    colo: "COLO B",
-    hall: "Hall 3",
-    priority: "Medium",
-    status: "Pending",
-    dueDate: "2025-12-06",
-    createdDate: "2025-12-02",
-    checklist: ["Collect waste bins", "Replace liners", "Sanitize bin area"],
-    gpsLocation: null,
-  }
-];
+//   {
+//     id: "TASK-102",
+//     title: "Garbage Collection - Floor 2",
+//     assignedTo: [
+//       { name: "Anita Sharma", status: "Pending" },
+//       { name: "Ravi Kumar", status: "Pending" },
+//       { name: "Mahesh", status: "Pending" }
+//     ],
+//     colo: "COLO B",
+//     hall: "Hall 3",
+//     priority: "Medium",
+//     status: "Pending",
+//     dueDate: "2025-12-06",
+//     createdDate: "2025-12-02",
+//     checklist: ["Collect waste bins", "Replace liners", "Sanitize bin area"],
+//     gpsLocation: null,
+//   }
+// ];
 
 // Filters
 const colos = ["COLO A", "COLO B", "COLO C"];
@@ -96,8 +93,10 @@ function statusChipColor(s) {
   return "default";
 }
 
+
 export default function TaskSummary() {
-  const [tasks] = useState(initialTasks);
+
+  const [tasks, setTasks] = useState([]);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -107,37 +106,81 @@ export default function TaskSummary() {
   const [viewModal, setViewModal] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
 
-  // FILTER TASKS
+  useEffect(() => {
+    fetchTasks();
+  }, []);
+
+const fetchTasks = async () => {
+  try {
+    const res = await axios.get("http://localhost:8000/api/tasks");
+
+     console.log("API RESPONSE:", res.data);
+      
+    const formatted = res.data.data.map((t) => ({
+      id: t.task_id,
+      title: t.title,
+      assignedTo: [], // TEMP (fix later)
+      colo: t.location_id || "N/A",
+      hall: "Hall 1", // TEMP
+      priority:
+        t.priority === 3 ? "High" :
+        t.priority === 2 ? "Medium" : "Low",
+      status:
+        t.status === "In_Progress" ? "In Progress" : t.status,
+      createdDate: t.created_at,
+      dueDate: t.scheduled_datetime,
+      checklist: [],
+      gpsLocation: null,
+    }));
+
+    setTasks(formatted);
+
+  } catch (err) {
+    console.error(err);
+  }
+};
+const openView = async (task) => {
+  try {
+    const res = await axios.get(
+      `http://localhost:8000/api/tasks/${task.id}/workers`
+    );
+
+    setSelectedTask({
+      ...task,
+      assignedTo: res.data.data.map(w => ({
+        name: w.username,
+        status: "Pending" // until you add status column
+      }))
+    });
+
+    setViewModal(true);
+
+  } catch (err) {
+    console.error(err);
+  }
+};
+
+  // FILTER
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {
       const s = search.toLowerCase();
-      const matchSearch =
-        t.title.toLowerCase().includes(s) ||
-        t.id.toLowerCase().includes(s) ||
-        t.assignedTo.some((w) => w.name.toLowerCase().includes(s));
 
-      const matchStatus = statusFilter === "All" || t.status === statusFilter;
-      const matchPriority =
-        priorityFilter === "All" || t.priority === priorityFilter;
-      const matchColo = coloFilter === "All" || t.colo === coloFilter;
-
-      return matchSearch && matchStatus && matchPriority && matchColo;
+      return (
+        t.title?.toLowerCase().includes(s) ||
+        t.id?.toLowerCase().includes(s)
+      );
     });
-  }, [tasks, search, statusFilter, priorityFilter, coloFilter]);
+  }, [tasks, search]);
 
   // SUMMARY
   const summary = useMemo(() => {
-    const total = tasks.length;
-    const pending = tasks.filter((t) => t.status === "Pending").length;
-    const inProgress = tasks.filter((t) => t.status === "In Progress").length;
-    const completed = tasks.filter((t) => t.status === "Completed").length;
-    return { total, pending, inProgress, completed };
+    return {
+      total: tasks.length,
+      pending: tasks.filter(t => t.status === "Pending").length,
+      inProgress: tasks.filter(t => t.status === "In Progress").length,
+      completed: tasks.filter(t => t.status === "Completed").length,
+    };
   }, [tasks]);
-
-  const openView = (task) => {
-    setSelectedTask(task);
-    setViewModal(true);
-  };
 
   return (
     <Box sx={{ background: "#e6f0ff", minHeight: "100vh", p: 3 }}>
@@ -258,7 +301,7 @@ export default function TaskSummary() {
 
                     {/* TEAM COUNT */}
                     <Box component="td" sx={{ p: 1.5 }}>
-                      {t.assignedTo.length} Members
+                      {t.assignedTo?.length || 0} Members
                     </Box>
 
                     <Box component="td" sx={{ p: 1.5 }}>
@@ -302,7 +345,7 @@ export default function TaskSummary() {
 
               <Typography sx={{ mt: 2, fontWeight: 600 }}>Team Members</Typography>
               <List dense>
-                {selectedTask.assignedTo.map((w, i) => (
+                {selectedTask.assignedTo?.map((w, i) => (
                   <ListItem key={i}>
                     <ListItemText
                       primary={`${w.name} – ${w.status}`}
@@ -334,7 +377,7 @@ export default function TaskSummary() {
 
               <Typography sx={{ mt: 2, fontWeight: 600 }}>Checklist</Typography>
               <List dense>
-                {selectedTask.checklist.map((item, i) => (
+                {selectedTask.checklist?.map((item, i) => (
                   <ListItem key={i}>
                     <ListItemText primary={`• ${item}`} />
                   </ListItem>

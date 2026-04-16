@@ -256,7 +256,59 @@ const getLocation = async (req, res) => {
   }
 };
 
+exports.getWorkersBySupervisor = async (req, res) => {
+  const { supervisor_id } = req.params;
 
+  try {
+    const [rows] = await pool.query(
+      `SELECT id, name, role, vendor, colo, hall, status, rating 
+       FROM users 
+       WHERE supervisor_id = ? AND role = 'Worker'`,
+      [supervisor_id]
+    );
+
+    res.json(rows);
+  } catch (err) {
+    console.error("Error fetching workers:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.updateWorker = async (req, res) => {
+  const { id } = req.params;
+  const { hall, status, rating } = req.body;
+
+  try {
+    await pool.query(
+      `UPDATE users SET hall = ?, status = ?, rating = ? WHERE id = ?`,
+      [hall, status, rating, id]
+    );
+
+    res.json({ message: "Worker updated successfully" });
+  } catch (err) {
+    console.error("Update error:", err);
+    res.status(500).json({ message: "Update failed" });
+  }
+};
+
+const getWorkersBySupervisor = async (req, res) => {
+  try {
+    const { supervisor_id } = req.params;
+
+    const result = await pool.query(
+      `SELECT emp_id, username, role
+       FROM users
+       WHERE supervisor_id = $1 AND role = 'worker'`,
+      [supervisor_id]
+    );
+
+    res.json(result.rows);
+
+  } catch (err) {
+    console.error("SUPERVISOR WORKERS ERROR:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+};
 // ----------------------------------
 // EXPORTS (VERY IMPORTANT)
 // ----------------------------------
@@ -269,4 +321,5 @@ module.exports = {
   getWorkerTasks,
   updateLocation,
   getLocation,
+  getWorkersBySupervisor,   // ✅ ADD THIS
 };

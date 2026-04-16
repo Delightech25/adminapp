@@ -169,19 +169,20 @@ const updateTaskStatus = async (req, res) => {
     const taskId = req.params.id;
     const { status } = req.body;
 
-    const result = await db.query(
-      "UPDATE tasks SET status = $1 WHERE task_id = $2 RETURNING *",
-      [status, taskId]
-    );
+    const updatedTask = await service.updateTaskStatus(taskId, status);
 
     res.json({
       success: true,
-      data: result.rows[0],
+      data: updatedTask,
     });
 
   } catch (err) {
-    console.error("UPDATE ERROR:", err.message);
-    res.status(500).json({ message: err.message });
+    console.error("UPDATE STATUS ERROR:", err.message);
+
+    res.status(400).json({
+      success: false,
+      error: err.message,
+    });
   }
 };
 
@@ -273,6 +274,48 @@ const getTaskWorkers = async (req, res) => {
     res.status(500).json({ success: false, error: err.message });
   }
 };
+const getTaskDetails = async (req, res) => {
+  try {
+    const taskId = req.params.id;
+
+    const task = await db.query(
+      "SELECT * FROM tasks WHERE task_id = $1",
+      [taskId]
+    );
+
+    const workers = await db.query(
+      `SELECT u.emp_id, u.username, tw.status
+       FROM task_workers tw
+       JOIN users u ON tw.worker_id = u.emp_id
+       WHERE tw.task_id = $1`,
+      [taskId]
+    );
+
+    const checklist = await db.query(
+      "SELECT item FROM task_checklist WHERE task_id = $1",
+      [taskId]
+    );
+
+    const gps = await db.query(
+      "SELECT lat, lng FROM task_location WHERE task_id = $1",
+      [taskId]
+    );
+
+    res.json({
+      success: true,
+      data: {
+        task: task.rows[0],
+        workers: workers.rows,
+        checklist: checklist.rows,
+        gps: gps.rows[0] || null,
+      },
+    });
+
+  } catch (err) {
+    console.error("TASK DETAILS ERROR:", err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
 
 /* ================= EXPORTS ================= */
 module.exports = {
@@ -286,4 +329,5 @@ module.exports = {
   assignWorkers,
   getWorkers,
   getTaskWorkers, // ✅ added
+  getTaskDetails, // ✅ added
 };

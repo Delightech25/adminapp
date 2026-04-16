@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from "react";
+import React, { useEffect,useState, useMemo } from "react";
+import axios from "axios";
 import {
   Box,
   Card,
@@ -26,58 +27,58 @@ import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import LocalShippingIcon from "@mui/icons-material/LocalShipping";
 
-const initialInventory = [
-  {
-    id: 1,
-    name: "Floor Cleaner 5L",
-    category: "Cleaning Liquid",
-    quantity: 12,
-    minStock: 5,
-    colo: "COLO A",
-    status: "OK",
-    lastUpdated: "2025-12-01",
-    serialNumbers: ["SN-A-001", "SN-A-002", "SN-A-003"],
-    consumptionLogs: [
-      {
-        when: "2025-12-05T09:10:00",
-        qty: 2,
-        issuedTo: "Ravi Kumar",
-        issuedBy: "Supervisor",
-      },
-    ],
-  },
-  {
-    id: 2,
-    name: "Trash Bags (Large)",
-    category: "Consumables",
-    quantity: 4,
-    minStock: 10,
-    colo: "COLO B",
-    status: "Low Stock",
-    lastUpdated: "2025-11-30",
-    serialNumbers: ["TB-B-101"],
-    consumptionLogs: [],
-  },
-  {
-    id: 3,
-    name: "Gloves (Disposable)",
-    category: "Safety",
-    quantity: 0,
-    minStock: 20,
-    colo: "COLO A",
-    status: "Out of Stock",
-    lastUpdated: "2025-11-28",
-    serialNumbers: [],
-    consumptionLogs: [
-      {
-        when: "2025-11-28T08:00:00",
-        qty: 20,
-        issuedTo: "Task-Server Dusting",
-        issuedBy: "Admin",
-      },
-    ],
-  },
-];
+// const initialInventory = [
+//   {
+//     id: 1,
+//     name: "Floor Cleaner 5L",
+//     category: "Cleaning Liquid",
+//     quantity: 12,
+//     minStock: 5,
+//     colo: "COLO A",
+//     status: "OK",
+//     lastUpdated: "2025-12-01",
+//     serialNumbers: ["SN-A-001", "SN-A-002", "SN-A-003"],
+//     consumptionLogs: [
+//       {
+//         when: "2025-12-05T09:10:00",
+//         qty: 2,
+//         issuedTo: "Ravi Kumar",
+//         issuedBy: "Supervisor",
+//       },
+//     ],
+//   },
+//   {
+//     id: 2,
+//     name: "Trash Bags (Large)",
+//     category: "Consumables",
+//     quantity: 4,
+//     minStock: 10,
+//     colo: "COLO B",
+//     status: "Low Stock",
+//     lastUpdated: "2025-11-30",
+//     serialNumbers: ["TB-B-101"],
+//     consumptionLogs: [],
+//   },
+//   {
+//     id: 3,
+//     name: "Gloves (Disposable)",
+//     category: "Safety",
+//     quantity: 0,
+//     minStock: 20,
+//     colo: "COLO A",
+//     status: "Out of Stock",
+//     lastUpdated: "2025-11-28",
+//     serialNumbers: [],
+//     consumptionLogs: [
+//       {
+//         when: "2025-11-28T08:00:00",
+//         qty: 20,
+//         issuedTo: "Task-Server Dusting",
+//         issuedBy: "Admin",
+//       },
+//     ],
+//   },
+// ];
 
 function statusColor(status) {
   if (status === "OK") return "success";
@@ -87,7 +88,7 @@ function statusColor(status) {
 }
 
 export default function SupervisorInventory() {
-  const [inventory, setInventory] = useState(initialInventory);
+  const [inventory, setInventory] = useState([]);
 
   const [search, setSearch] = useState("");
   const [coloFilter, setColoFilter] = useState("All");
@@ -154,37 +155,27 @@ export default function SupervisorInventory() {
   };
 
   // Handle issue (FR-I3: automated consumption tracking)
-  const handleIssue = () => {
-    if (!selectedItem) return;
-    const qtyToIssue = Number(issueQty);
-    if (!qtyToIssue || qtyToIssue <= 0) return;
+const handleIssue = async () => {
+  if (!selectedItem) return;
 
-    const updated = inventory.map((it) => {
-      if (it.id !== selectedItem.id) return it;
+  const qtyToIssue = Number(issueQty);
+  if (!qtyToIssue || qtyToIssue <= 0) return;
 
-      const newQty = Math.max(0, it.quantity - qtyToIssue);
-      const newStatus =
-        newQty <= 0 ? "Out of Stock" : newQty <= it.minStock ? "Low Stock" : "OK";
+  try {
+await axios.put(
+  `http://localhost:5000/api/inventory/${selectedItem.id}/issue`,
+  {
+    issueQty: qtyToIssue,
+    issuedTo: issueTo,
+  }
+);
 
-      const newLog = {
-        when: new Date().toISOString(),
-        qty: qtyToIssue,
-        issuedTo: issueTo || "Unspecified",
-        issuedBy: "Supervisor", // in real app use auth user
-      };
-
-      return {
-        ...it,
-        quantity: newQty,
-        status: newStatus,
-        lastUpdated: new Date().toISOString().slice(0, 10),
-        consumptionLogs: [...(it.consumptionLogs || []), newLog],
-      };
-    });
-
-    setInventory(updated);
+    fetchInventory(); // refresh
     closeIssue();
-  };
+  } catch (err) {
+    console.error("Issue error:", err);
+  }
+};
 
   const cardStyle = {
     borderRadius: "12px",
@@ -192,6 +183,40 @@ export default function SupervisorInventory() {
     boxShadow: "0 4px 20px rgba(0,0,0,0.04)",
     background: "#ffffff",
   };
+
+  useEffect(() => {
+  fetchInventory();
+}, []);
+
+const fetchInventory = async () => {
+  try {
+    const res = await axios.get("http://localhost:8000/api/inventory");
+
+const formatted = res.data.data.map((item) => {
+  let status = "OK";
+
+  if (item.current_stock <= 0) status = "Out of Stock";
+  else if (item.current_stock <= item.min_stock_level) status = "Low Stock";
+
+  return {
+    id: item.inventory_id,
+    name: item.item_name,
+    category: item.category || "General",
+    quantity: item.current_stock,
+    minStock: item.min_stock_level,
+    colo: item.location_name || "Unknown",
+    status,
+    lastUpdated: new Date().toISOString().slice(0, 10),
+    serialNumbers: [],
+    consumptionLogs: item.logs || [], // ✅ REAL DATA
+  };
+});
+
+    setInventory(formatted);
+  } catch (err) {
+    console.error(err);
+  }
+};
 
   return (
     <Box sx={{ background: "#f6f9ff", minHeight: "100vh", p: 3 }}>

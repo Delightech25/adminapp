@@ -1,5 +1,6 @@
 // SupervisorTaskManagement.jsx
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
+import axios from "axios";
 import {
   Box,
   Card,
@@ -43,81 +44,84 @@ function distanceMeters(lat1, lon1, lat2, lon2) {
   return R * c;
 }
 
+const supervisorInfo = {
+  name: "Supervisor",
+  colo: "COLO A",
+};
 /**
  * Supervisor context (replace with logged-in user)
  * Supervisor will only see tasks for this COLO and may only assign helpers
  * that belong to their team.
  */
-const supervisorInfo = {
-  name: "Anita Sharma",
-  colo: "COLO B",
-};
+// const supervisorInfo = {
+//   name: "Anita Sharma",
+//   colo: "COLO B",
+// };
 
-/** Sample inventory — in production, fetch from Inventory API. */
-const sampleInventory = [
-  { id: "I-1", name: "Floor Cleaner 5L", qty: 12 },
-  { id: "I-2", name: "Gloves (pair)", qty: 30 },
-  { id: "I-3", name: "Mop Stick", qty: 8 },
-  { id: "I-4", name: "Trash Bags (Large)", qty: 20 },
-];
+// /** Sample inventory — in production, fetch from Inventory API. */
+// const sampleInventory = [
+//   { id: "I-1", name: "Floor Cleaner 5L", qty: 12 },
+//   { id: "I-2", name: "Gloves (pair)", qty: 30 },
+//   { id: "I-3", name: "Mop Stick", qty: 8 },
+//   { id: "I-4", name: "Trash Bags (Large)", qty: 20 },
+// ];
 
-/** Sample helpers with supervisor association */
-const sampleHelpers = [
-  { name: "Ravi Kumar", supervisor: "Anita Sharma" },
-  { name: "Suresh Das", supervisor: "Anita Sharma" },
-  { name: "Manoj Singh", supervisor: "Other Supervisor" }, // not in Anita's team
-];
+// /** Sample helpers with supervisor association */
+// const sampleHelpers = [
+//   { name: "Ravi Kumar", supervisor: "Anita Sharma" },
+//   { name: "Suresh Das", supervisor: "Anita Sharma" },
+//   { name: "Manoj Singh", supervisor: "Other Supervisor" }, // not in Anita's team
+// ];
 
-/** Sample tasks spanning COLOs — supervisors only see tasks in their COLO */
-const initialTasks = [
-  {
-    id: "TASK-300",
-    title: "Server Room Dusting",
-    requiredItems: [{ itemId: "I-2", name: "Gloves (pair)", qty: 1 }],
-    assignedTo: [],
-    colo: "COLO B",
-    hall: "Hall 2",
-    zone: "Zone 1",
-    priority: "High",
-    status: "Created",
-    dueDate: "2025-12-20",
-    recurring: "Weekly",
-    checklist: ["Power down rack fans", "Dust panels", "Wipe connectors"],
-    gpsLocation: { lat: "17.4270", lng: "78.4410" },
-    history: [{ when: new Date().toISOString(), action: "Created", by: "System" }],
-  },
-  {
-    id: "TASK-301",
-    title: "Lobby Cleaning",
-    requiredItems: [{ itemId: "I-1", name: "Floor Cleaner 5L", qty: 0.5 }],
-    assignedTo: [
-      {
-        name: "Manoj Singh",
-        status: "Assigned",
-        outstandingInventory: [
-          { itemId: "I-3", name: "Mop Stick", qty: 1, issuedOn: "2025-12-09", returned: false },
-        ],
-        lastKnownLocation: null,
-      },
-    ],
-    colo: "COLO A",
-    hall: "Hall 1",
-    zone: "",
-    priority: "Medium",
-    status: "Assigned",
-    dueDate: "2025-12-18",
-    recurring: "Daily",
-    checklist: ["Sweep", "Mop", "Empty bins"],
-    gpsLocation: null,
-    history: [{ when: new Date().toISOString(), action: "Created", by: "System" }],
-  },
-];
+// /** Sample tasks spanning COLOs — supervisors only see tasks in their COLO */
+// const initialTasks = [
+//   {
+//     id: "TASK-300",
+//     title: "Server Room Dusting",
+//     requiredItems: [{ itemId: "I-2", name: "Gloves (pair)", qty: 1 }],
+//     assignedTo: [],
+//     colo: "COLO B",
+//     hall: "Hall 2",
+//     zone: "Zone 1",
+//     priority: "High",
+//     status: "Created",
+//     dueDate: "2025-12-20",
+//     recurring: "Weekly",
+//     checklist: ["Power down rack fans", "Dust panels", "Wipe connectors"],
+//     gpsLocation: { lat: "17.4270", lng: "78.4410" },
+//     history: [{ when: new Date().toISOString(), action: "Created", by: "System" }],
+//   },
+//   {
+//     id: "TASK-301",
+//     title: "Lobby Cleaning",
+//     requiredItems: [{ itemId: "I-1", name: "Floor Cleaner 5L", qty: 0.5 }],
+//     assignedTo: [
+//       {
+//         name: "Manoj Singh",
+//         status: "Assigned",
+//         outstandingInventory: [
+//           { itemId: "I-3", name: "Mop Stick", qty: 1, issuedOn: "2025-12-09", returned: false },
+//         ],
+//         lastKnownLocation: null,
+//       },
+//     ],
+//     colo: "COLO A",
+//     hall: "Hall 1",
+//     zone: "",
+//     priority: "Medium",
+//     status: "Assigned",
+//     dueDate: "2025-12-18",
+//     recurring: "Daily",
+//     checklist: ["Sweep", "Mop", "Empty bins"],
+//     gpsLocation: null,
+//     history: [{ when: new Date().toISOString(), action: "Created", by: "System" }],
+//   },
+// ];
 
 export default function SupervisorTaskManagement() {
   // State
-  const [tasks, setTasks] = useState(initialTasks);
-  const [inventory, setInventory] = useState(sampleInventory);
-  const [helpers] = useState(sampleHelpers);
+  const [tasks, setTasks] = useState([]);
+  const [inventory, setInventory] = useState([]);
 
   // Supervisor-only: filter tasks by supervisorInfo.colo
   const [search, setSearch] = useState("");
@@ -141,6 +145,9 @@ export default function SupervisorTaskManagement() {
   const [editOpen, setEditOpen] = useState(false);
   const [editTask, setEditTask] = useState(null);
 
+
+// const [inventory, setInventory] = useState(sampleInventory);
+
   // Inventory lookup
   const inventoryIndex = useMemo(() => {
     const m = new Map();
@@ -149,8 +156,8 @@ export default function SupervisorTaskManagement() {
   }, [inventory]);
 
   // Helpers available to this supervisor
-  const teamHelpers = helpers.filter((h) => h.supervisor === supervisorInfo.name);
-
+const [workers, setWorkers] = useState([]);
+const teamHelpers = workers;
   // Tasks visible to this supervisor: only tasks in their COLO
   const visibleTasks = tasks.filter((t) => t.colo === supervisorInfo.colo && (
     !search ||
@@ -191,53 +198,79 @@ export default function SupervisorTaskManagement() {
   };
 
   // ---------- Assign helper (reserves inventory & marks outstanding) ----------
-  const handleAssign = (taskId) => {
-    if (!assignHelperName) return;
-    const helperName = assignHelperName.trim();
-    if (!helperName) return;
-    const task = tasks.find((t) => t.id === taskId);
-    if (!task) return;
+const handleAssign = async (taskId) => {
+  if (!assignHelperName) return;
 
-    // validation
-    const check = canAssignToHelper(task, helperName);
-    if (!check.ok) {
-      alert(check.reason);
-      return;
-    }
+  const helperName = assignHelperName.trim();
+  if (!helperName) return;
 
-    // decrement inventory (reserve)
-    const invUpdated = inventory.map((it) => {
-      const req = (task.requiredItems || []).find((r) => r.itemId === it.id);
-      if (!req) return it;
-      return { ...it, qty: Math.max(0, it.qty - req.qty) };
+  const task = tasks.find((t) => t.id === taskId);
+  if (!task) return;
+
+  const check = canAssignToHelper(task, helperName);
+  if (!check.ok) {
+    alert(check.reason);
+    return;
+  }
+
+  try {
+    await axios.post("/api/tasks/assign-workers", {
+      task_id: taskId,
+      worker_ids: [helperName],
     });
 
-    // add worker to task.assignedTo
-    const outstanding = (task.requiredItems || []).map((r) => ({
-      itemId: r.itemId,
-      name: r.name,
-      qty: r.qty,
-      issuedOn: new Date().toISOString(),
-      returned: false,
-    }));
+    // (you can paste your inventory logic HERE if needed)
 
-    const updatedTasks = tasks.map((t) => {
-      if (t.id !== taskId) return t;
-      const newWorker = {
-        name: helperName,
-        status: "Assigned",
-        outstandingInventory: outstanding,
-        lastKnownLocation: null,
-      };
-      const newStatus = t.status === "Created" ? "Assigned" : t.status;
-      return pushHistory({ ...t, assignedTo: [...(t.assignedTo || []), newWorker], status: newStatus }, `Assigned to ${helperName}`);
-    });
+  } catch (err) {
+    console.error(err);
+  }
+};
 
-    setInventory(invUpdated);
-    setTasks(updatedTasks);
-    setAssignOpen(false);
-    setAssignHelperName("");
-  };
+  //   const helperName = assignHelperName.trim();
+  //   if (!helperName) return;
+  //   const task = tasks.find((t) => t.id === taskId);
+  //   if (!task) return;
+
+  //   // validation
+  //   const check = canAssignToHelper(task, helperName);
+  //   if (!check.ok) {
+  //     alert(check.reason);
+  //     return;
+  //   }
+
+  //   // decrement inventory (reserve)
+  //   const invUpdated = inventory.map((it) => {
+  //     const req = (task.requiredItems || []).find((r) => r.itemId === it.id);
+  //     if (!req) return it;
+  //     return { ...it, qty: Math.max(0, it.qty - req.qty) };
+  //   });
+
+  //   // add worker to task.assignedTo
+  //   const outstanding = (task.requiredItems || []).map((r) => ({
+  //     itemId: r.itemId,
+  //     name: r.name,
+  //     qty: r.qty,
+  //     issuedOn: new Date().toISOString(),
+  //     returned: false,
+  //   }));
+
+  //   const updatedTasks = tasks.map((t) => {
+  //     if (t.id !== taskId) return t;
+  //     const newWorker = {
+  //       name: helperName,
+  //       status: "Assigned",
+  //       outstandingInventory: outstanding,
+  //       lastKnownLocation: null,
+  //     };
+  //     const newStatus = t.status === "Created" ? "Assigned" : t.status;
+  //     return pushHistory({ ...t, assignedTo: [...(t.assignedTo || []), newWorker], status: newStatus }, `Assigned to ${helperName}`);
+  //   });
+
+  //   setInventory(invUpdated);
+  //   setTasks(updatedTasks);
+  //   setAssignOpen(false);
+  //   setAssignHelperName("");
+  // };
 
   // ---------- Mark inventory returned by a worker (FR-T4 handling) ----------
   // Also restocks inventory quantities (simple approach)
@@ -316,6 +349,29 @@ export default function SupervisorTaskManagement() {
   const priorityColor = (p) => (p === "High" ? "error" : p === "Medium" ? "warning" : "default");
   const statusColor = (s) => (s === "Completed" ? "success" : s === "In Progress" ? "info" : s === "Verified" ? "primary" : "default");
 
+
+
+  useEffect(() => {
+  axios.get("/api/users/workers")
+    .then(res => setWorkers(res.data))
+    .catch(err => console.error(err));
+}, []);
+
+useEffect(() => {
+  axios.get("/api/tasks")
+    .then(res => setTasks(res.data.data))
+    .catch(err => console.error(err));
+}, []);
+useEffect(() => {
+  setInventory([
+    { id: "I-1", name: "Gloves", qty: 10 },
+    { id: "I-2", name: "Mop", qty: 5 },
+  ]);
+}, []);
+
+// ✅ NO extra brace here
+
+
   return (
     <Box sx={{ background: "#f7f9ff", minHeight: "100vh", p: 3 }}>
       <Box sx={{ background: "white", p: 3, borderRadius: 2, maxWidth: 1200, mx: "auto" }}>
@@ -389,7 +445,9 @@ export default function SupervisorTaskManagement() {
               <FormControl fullWidth size="small">
                 <InputLabel>Item</InputLabel>
                 <Select value={newTask._selItem || ""} label="Item" onChange={(e) => setNewTask({ ...newTask, _selItem: e.target.value })}>
-                  {inventory.map((it) => <MenuItem key={it.id} value={it.id}>{it.name} (avail: {it.qty})</MenuItem>)}
+                  {inventory.map((it) => <MenuItem key={it.id} value={it.id}>
+  {it.name}
+</MenuItem>)}
                 </Select>
               </FormControl>
             </Grid>
@@ -444,8 +502,11 @@ export default function SupervisorTaskManagement() {
           <FormControl fullWidth size="small" sx={{ mb: 2 }}>
             <InputLabel>Helper</InputLabel>
             <Select value={assignHelperName} label="Helper" onChange={(e) => setAssignHelperName(e.target.value)}>
-              {teamHelpers.map((h) => <MenuItem key={h.name} value={h.name}>{h.name}</MenuItem>)}
-            </Select>
+{teamHelpers.map((h) => (
+  <MenuItem key={h.emp_id} value={h.emp_id}>
+    {h.username}
+  </MenuItem>
+))}            </Select>
           </FormControl>
 
           <Typography variant="body2" color="text.secondary">System will validate required inventory and outstanding returns before assigning.</Typography>

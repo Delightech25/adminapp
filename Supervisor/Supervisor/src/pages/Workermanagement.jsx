@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
+import axios from "axios";
 import {
   Box,
   Typography,
@@ -28,61 +29,62 @@ import DocumentScannerIcon from "@mui/icons-material/DocumentScanner";
 import CloseIcon from "@mui/icons-material/Close";
 
 /* ================= SUPERVISOR CONTEXT ================= */
-const supervisorContext = {
-  name: "Anita Sharma",
-  colo: "COLO A",
-};
+// const supervisorContext = {
+//   name: "Anita Sharma",
+//   colo: "COLO A",
+// };
 
-/* ================= WORKER DATA ================= */
-const initialWorkers = [
-  {
-    id: "WRK-101",
-    name: "Ravi Kumar",
-    role: "Helper",
-    vendor: "Delightech Vendor Services",
-    colo: "COLO A",
-    hall: "Hall 1",
-    status: "Active",
-    rating: 4.2,
-    documents: [
-      { name: "Aadhar Card", status: "Verified" },
-      { name: "Police Verification", status: "Pending" },
-    ],
-    onboarding: {
-      profileCompleted: true,
-      documentsUploaded: true,
-      compliance: "Pending",
-      lastUpdated: "2025-12-01",
-    },
-  },
-  {
-    id: "WRK-102",
-    name: "Suresh Das",
-    role: "Helper",
-    vendor: "Delightech Vendor Services",
-    colo: "COLO A",
-    hall: "Hall 2",
-    status: "Inactive",
-    rating: 3.6,
-    documents: [{ name: "Aadhar Card", status: "Verified" }],
-    onboarding: {
-      profileCompleted: true,
-      documentsUploaded: false,
-      compliance: "Pending",
-      lastUpdated: "2025-11-29",
-    },
-  },
-];
+// /* ================= WORKER DATA ================= */
+// const initialWorkers = [
+//   {
+//     id: "WRK-101",
+//     name: "Ravi Kumar",
+//     role: "Helper",
+//     vendor: "Delightech Vendor Services",
+//     colo: "COLO A",
+//     hall: "Hall 1",
+//     status: "Active",
+//     rating: 4.2,
+//     documents: [
+//       { name: "Aadhar Card", status: "Verified" },
+//       { name: "Police Verification", status: "Pending" },
+//     ],
+//     onboarding: {
+//       profileCompleted: true,
+//       documentsUploaded: true,
+//       compliance: "Pending",
+//       lastUpdated: "2025-12-01",
+//     },
+//   },
+//   {
+//     id: "WRK-102",
+//     name: "Suresh Das",
+//     role: "Helper",
+//     vendor: "Delightech Vendor Services",
+//     colo: "COLO A",
+//     hall: "Hall 2",
+//     status: "Inactive",
+//     rating: 3.6,
+//     documents: [{ name: "Aadhar Card", status: "Verified" }],
+//     onboarding: {
+//       profileCompleted: true,
+//       documentsUploaded: false,
+//       compliance: "Pending",
+//       lastUpdated: "2025-11-29",
+//     },
+//   },
+// ];
 
 /* ================= MAIN COMPONENT ================= */
 export default function SupervisorWorkerManagement() {
-  const [workers, setWorkers] = useState(initialWorkers);
+  const [workers, setWorkers] = useState([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
-
   const [dialogMode, setDialogMode] = useState(null); // view | edit
   const [selectedWorker, setSelectedWorker] = useState(null);
 
+  const [supervisorInfo, setSupervisorInfo] = useState({});
+  const [supervisorContext, setSupervisorContext] = useState({});
   const [formWorker, setFormWorker] = useState({
     hall: "",
     status: "Active",
@@ -126,16 +128,37 @@ export default function SupervisorWorkerManagement() {
     setSelectedWorker(null);
   };
 
-  const saveEdit = () => {
-    setWorkers((prev) =>
-      prev.map((w) =>
-        w.id === selectedWorker.id
-          ? { ...w, ...formWorker }
-          : w
-      )
-    );
+const saveEdit = async () => {
+  try {
+    await axios.put(`/api/users/workers/${selectedWorker.id}`, formWorker);
+
+    // Refresh list
+    fetchWorkers();
+
     closeDialog();
-  };
+  } catch (err) {
+    console.error("Error updating worker:", err);
+  }
+};
+
+
+  useEffect(() => {
+  fetchWorkers();
+}, []);
+
+const fetchWorkers = async () => {
+  try {
+    const supervisor_id = 1; // ⚠️ replace with logged-in user ID
+
+    const res = await axios.get(
+      `/api/users/supervisor/${supervisor_id}/workers`
+    );
+
+    setWorkers(res.data);
+  } catch (err) {
+    console.error("Error fetching workers:", err);
+  }
+};
 
   /* ================= RENDER ================= */
   return (

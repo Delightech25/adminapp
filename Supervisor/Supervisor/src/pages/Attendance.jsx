@@ -1,8 +1,5 @@
-// -------------------------------------------
-// ATTENDANCE MANAGEMENT – CAMERA + HOURS + OT
-// -------------------------------------------
-
-import React, { useState, useMemo, useRef } from "react";
+import React, { useEffect, useState, useMemo, useRef } from "react";
+import axios from "axios";
 import {
   Box,
   Card,
@@ -63,75 +60,75 @@ function nowTimeString() {
 // ----------------------
 // Initial Data
 // ----------------------
-const initialAttendance = [
-  {
-    id: 1,
-    name: "Ravi Kumar",
-    role: "Helper",
-    colo: "COLO A",
-    hall: "Hall 1",
-    shiftStart: "09:00 AM",
-    shiftEnd: "06:00 PM",
-    clockIn: "09:05 AM",
-    clockOut: "06:02 PM",
-    gpsValid: true,
-    status: "Present",
-    date: "2025-12-05",
-    remarks: "Slightly late due to traffic",
-    gpsLocation: { lat: 17.4123, long: 78.4512 },
-    inPhoto: null,
-    outPhoto: null,
-    inPhotoTime: null,
-    outPhotoTime: null,
-  },
-  {
-    id: 2,
-    name: "Anita Sharma",
-    role: "Supervisor",
-    colo: "COLO B",
-    hall: "Hall 3",
-    shiftStart: "09:00 AM",
-    shiftEnd: "06:00 PM",
-    clockIn: null,
-    clockOut: null,
-    gpsValid: false,
-    status: "Absent",
-    date: "2025-12-05",
-    remarks: "No update received",
-    gpsLocation: null,
-    inPhoto: null,
-    outPhoto: null,
-    inPhotoTime: null,
-    outPhotoTime: null,
-  },
-  {
-    id: 3,
-    name: "Manoj Singh",
-    role: "Helper",
-    colo: "COLO A",
-    hall: "Hall 2",
-    shiftStart: "09:00 AM",
-    shiftEnd: "06:00 PM",
-    clockIn: "09:25 AM",
-    clockOut: "05:40 PM",
-    gpsValid: true,
-    status: "Late",
-    date: "2025-12-05",
-    remarks: "Late arrival",
-    gpsLocation: { lat: 17.404, long: 78.478 },
-    inPhoto: null,
-    outPhoto: null,
-    inPhotoTime: null,
-    outPhotoTime: null,
-  },
-];
+// const initialAttendance = [
+//   {
+//     id: 1,
+//     name: "Ravi Kumar",
+//     role: "Helper",
+//     colo: "COLO A",
+//     hall: "Hall 1",
+//     shiftStart: "09:00 AM",
+//     shiftEnd: "06:00 PM",
+//     clockIn: "09:05 AM",
+//     clockOut: "06:02 PM",
+//     gpsValid: true,
+//     status: "Present",
+//     date: "2025-12-05",
+//     remarks: "Slightly late due to traffic",
+//     gpsLocation: { lat: 17.4123, long: 78.4512 },
+//     inPhoto: null,
+//     outPhoto: null,
+//     inPhotoTime: null,
+//     outPhotoTime: null,
+//   },
+//   {
+//     id: 2,
+//     name: "Anita Sharma",
+//     role: "Supervisor",
+//     colo: "COLO B",
+//     hall: "Hall 3",
+//     shiftStart: "09:00 AM",
+//     shiftEnd: "06:00 PM",
+//     clockIn: null,
+//     clockOut: null,
+//     gpsValid: false,
+//     status: "Absent",
+//     date: "2025-12-05",
+//     remarks: "No update received",
+//     gpsLocation: null,
+//     inPhoto: null,
+//     outPhoto: null,
+//     inPhotoTime: null,
+//     outPhotoTime: null,
+//   },
+//   {
+//     id: 3,
+//     name: "Manoj Singh",
+//     role: "Helper",
+//     colo: "COLO A",
+//     hall: "Hall 2",
+//     shiftStart: "09:00 AM",
+//     shiftEnd: "06:00 PM",
+//     clockIn: "09:25 AM",
+//     clockOut: "05:40 PM",
+//     gpsValid: true,
+//     status: "Late",
+//     date: "2025-12-05",
+//     remarks: "Late arrival",
+//     gpsLocation: { lat: 17.404, long: 78.478 },
+//     inPhoto: null,
+//     outPhoto: null,
+//     inPhotoTime: null,
+//     outPhotoTime: null,
+//   },
+// ];
 
 const roles = ["Helper", "Supervisor", "Site Manager", "Site Engineer"];
 const colos = ["COLO A", "COLO B", "COLO C"];
 const statuses = ["Present", "Absent", "Late", "Early Exit"];
 
 export default function AttendanceManagement() {
-  const [attendance, setAttendance] = useState(initialAttendance);
+  const [attendance, setAttendance] = useState([]);
 
   const [dateFilter, setDateFilter] = useState("2025-12-05");
   const [roleFilter, setRoleFilter] = useState("All");
@@ -237,6 +234,29 @@ export default function AttendanceManagement() {
     setSelectedRecord(rec);
     setViewOpen(true);
   };
+
+
+
+useEffect(() => {
+  fetchAttendance();
+}, [dateFilter, roleFilter, coloFilter, statusFilter]);
+
+const fetchAttendance = async () => {
+  try {
+    const res = await axios.get("http://localhost:5000/api/attendance", {
+      params: {
+        date: dateFilter,
+        role: roleFilter,
+        colo: coloFilter,
+        status: statusFilter,
+      },
+    });
+
+    setAttendance(res.data);
+  } catch (err) {
+    console.error(err);
+  }
+};
 
   return (
     <Box sx={{ background: "#e6f0ff", minHeight: "100vh", p: 3 }}>

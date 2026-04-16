@@ -29,6 +29,6 @@ exports.updateTaskStatus = async (taskId, newStatus) => {
     `,
     [newStatus, taskId]
   );
-
+  
   return update.rows[0];
 };

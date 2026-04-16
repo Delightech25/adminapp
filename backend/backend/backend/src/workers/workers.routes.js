@@ -1,25 +1,25 @@
 const express = require("express");
 const router = express.Router();
-// const workersController = require("./workers.controller");  
-const {
-  getWorkers,
-  createWorker,
-  updateWorker,
-  deleteWorker,
-  getWorkerProfile,
-  getWorkerTasks,
-  updateLocation,
-  getLocation,
 
-} = require("./workers.controller");
+const controller = require("./workers.controller");
 
-router.get("/", getWorkers);
-router.post("/", createWorker);
-router.put("/:id", updateWorker);
-router.delete("/:id", deleteWorker);
-router.get("/profile/:id", getWorkerProfile);
-router.get("/:id/tasks", getWorkerTasks);
-router.post("/", updateLocation);
-router.get("/:emp_id", getLocation);
+/* BASIC CRUD */
+router.get("/", controller.getWorkers);
+router.post("/", controller.createWorker);
+router.put("/:id", controller.updateWorker);
+router.delete("/:id", controller.deleteWorker);
+
+/* PROFILE & TASKS */
+router.get("/profile/:id", controller.getWorkerProfile);
+router.get("/:id/tasks", controller.getWorkerTasks);
+
+/* SUPERVISOR ROUTE (IMPORTANT: ABOVE dynamic route) */
+router.get("/supervisor/:supervisor_id/workers", controller.getWorkersBySupervisor);
+
+/* LOCATION */
+router.post("/location", controller.updateLocation);
+
+/* ⚠️ KEEP THIS LAST */
+router.get("/:emp_id", controller.getLocation);
 
 module.exports = router;

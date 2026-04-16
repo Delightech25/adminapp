@@ -7,7 +7,8 @@
  * ✔ Clean Material UI design
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import axios from "axios";
 import {
   Box,
   Card,
@@ -30,51 +31,58 @@ import {
 import EditIcon from "@mui/icons-material/Edit";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 
-const cardStyle = {
+// const cardStyle = {
+//   borderRadius: "16px",
+//   padding: "16px",
+//   boxShadow: "0 4px 20px rgba(0,0,0,0.05)",
+//   background: "#ffffff",
+// };
+
+// // Supervisor Info (sample)
+// const supervisorInfo = {
+//   name: "Anita Sharma",
+//   role: "Supervisor",
+//   location: "COLO B / Hall 2",
+// };
+
+// // Helpers under this supervisor
+// const initialHelpers = [
+//   {
+//     id: 1,
+//     name: "Ravi Kumar",
+//     phone: "9876543210",
+//     colo: "COLO B / Hall 1",
+//     status: "Active",
+//     lastAttendance: "2025-12-10",
+//   },
+//   {
+//     id: 2,
+//     name: "Manoj Singh",
+//     phone: "9876123456",
+//     colo: "COLO B / Hall 3",
+//     status: "Inactive",
+//     lastAttendance: "2025-12-08",
+//   },
+//   {
+//     id: 3,
+//     name: "Suresh Das",
+//     phone: "9876001122",
+//     colo: "COLO B / Hall 2",
+//     status: "Active",
+//     lastAttendance: "2025-12-11",
+//   },
+// ];
+
+export default function SupervisorTeamTable() {
+  const [helpers, setHelpers] = useState([]);
+  const [supervisorInfo, setSupervisorInfo] = useState({});
+  const [loading, setLoading] = useState(true);
+ const cardStyle = {
   borderRadius: "16px",
   padding: "16px",
   boxShadow: "0 4px 20px rgba(0,0,0,0.05)",
   background: "#ffffff",
 };
-
-// Supervisor Info (sample)
-const supervisorInfo = {
-  name: "Anita Sharma",
-  role: "Supervisor",
-  location: "COLO B / Hall 2",
-};
-
-// Helpers under this supervisor
-const initialHelpers = [
-  {
-    id: 1,
-    name: "Ravi Kumar",
-    phone: "9876543210",
-    colo: "COLO B / Hall 1",
-    status: "Active",
-    lastAttendance: "2025-12-10",
-  },
-  {
-    id: 2,
-    name: "Manoj Singh",
-    phone: "9876123456",
-    colo: "COLO B / Hall 3",
-    status: "Inactive",
-    lastAttendance: "2025-12-08",
-  },
-  {
-    id: 3,
-    name: "Suresh Das",
-    phone: "9876001122",
-    colo: "COLO B / Hall 2",
-    status: "Active",
-    lastAttendance: "2025-12-11",
-  },
-];
-
-export default function SupervisorTeamTable() {
-  const [helpers, setHelpers] = useState(initialHelpers);
-
   // Dialog states
   const [openView, setOpenView] = useState(false);
   const [openEdit, setOpenEdit] = useState(false);
@@ -102,14 +110,59 @@ export default function SupervisorTeamTable() {
     setSelectedHelper(null);
   };
 
-  const saveHelper = () => {
-    setHelpers(
-      helpers.map((h) =>
-        h.id === selectedHelper.id ? selectedHelper : h
-      )
+const saveHelper = async () => {
+  try {
+    const token = localStorage.getItem("token");
+
+    await axios.put(
+      `http://localhost:8000/api/supervisor/helper/${selectedHelper.id}`,
+      selectedHelper,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      }
     );
+
+    fetchSupervisorData(); // refresh data
     closeEditDialog();
-  };
+
+  } catch (error) {
+    console.log("Update error:", error);
+  }
+};
+
+useEffect(() => {
+  console.log("Component loaded");  // ✅ ADD HERE
+  fetchSupervisorData();
+}, []);
+
+const fetchSupervisorData = async () => {
+  try {
+    console.log("Fetching supervisor data..."); // ✅ ADD HERE
+
+    const token = localStorage.getItem("token");
+
+    const profileRes = await axios.get(
+      "http://localhost:8000/api/supervisor/profile",
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+
+    console.log("Profile Response:", profileRes.data); // ✅ ADD HERE
+
+    const helpersRes = await axios.get(
+      "http://localhost:8000/api/supervisor/helpers",
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+
+    console.log("Helpers Response:", helpersRes.data); // ✅ ADD HERE
+
+    setSupervisorInfo(profileRes.data.data);
+    setHelpers(helpersRes.data.data);
+
+  } catch (error) {
+    console.log("API Error:", error); // ✅ ADD HERE
+  }
+};
+
 
   return (
     <Box sx={{ background: "#e8f1ff", minHeight: "100vh", p: 3 }}>
@@ -124,9 +177,11 @@ export default function SupervisorTeamTable() {
             Supervisor Overview
           </Typography>
 
-          <Typography><strong>Name:</strong> {supervisorInfo.name}</Typography>
-          <Typography><strong>Role:</strong> {supervisorInfo.role}</Typography>
-          <Typography><strong>Assigned COLO:</strong> {supervisorInfo.location}</Typography>
+          <Typography><strong>Name:</strong> {supervisorInfo?.name || "N/A"}</Typography>
+          <Typography><strong>Role:</strong> {supervisorInfo?.role || "N/A"}</Typography>
+<Typography>
+  <strong>Assigned COLO:</strong> {supervisorInfo?.colo || "N/A"}
+</Typography>
         </CardContent>
       </Card>
 
@@ -167,30 +222,30 @@ export default function SupervisorTeamTable() {
             <tbody>
               {helpers.map((h) => (
                 <tr key={h.id}>
-                  <td>{h.name}</td>
-                  <td>{h.phone}</td>
-                  <td>{h.colo}</td>
+  <td>{h.name}</td>
+  <td>{h.phone}</td>
+  <td>{h.colo}</td>
 
-                  <td>
-                    <Chip
-                      label={h.status}
-                      size="small"
-                      color={h.status === "Active" ? "success" : "default"}
-                    />
-                  </td>
+  <td>
+    <Chip
+      label={h.status}
+      size="small"
+      color={h.status === "Active" ? "success" : "default"}
+    />
+  </td>
 
-                  <td>{h.lastAttendance}</td>
+  <td>{h.lastAttendance}</td>
 
-                  <td>
-                    <IconButton onClick={() => openViewDialog(h)}>
-                      <VisibilityIcon fontSize="small" />
-                    </IconButton>
+  <td>
+    <IconButton onClick={() => openViewDialog(h)}>
+      <VisibilityIcon fontSize="small" />
+    </IconButton>
 
-                    <IconButton onClick={() => openEditDialog(h)}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                  </td>
-                </tr>
+    <IconButton onClick={() => openEditDialog(h)}>
+      <EditIcon fontSize="small" />
+    </IconButton>
+  </td>
+</tr>
               ))}
             </tbody>
           </Box>
